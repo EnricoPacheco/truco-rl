@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Truco</title>
+<style>
+  :root{
+    --felt:#0b5c3b; --felt-dark:#063d28;
+    --wood:#5b3a22; --wood-dark:#33210f;
+    --cream:#f5efe0; --ink:#201d18;
+    --red:#a2273a; --gold:#c9a227; --gold-soft: rgba(201,162,39,.45);
+    --card-w: clamp(56px, 11vw, 84px);
+    --card-h: calc(var(--card-w) * 1.4);
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; min-height:100vh;
+    background: radial-gradient(ellipse at 50% -10%, #2a1a0d 0%, var(--wood-dark) 55%, #1a1008 100%);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--cream); display:flex; justify-content:center; padding: 14px 10px 40px;
+  }
+  .wrap{ width:100%; max-width:720px; }
+  h1{ font-family: Georgia, serif; text-align:center; letter-spacing:.14em; text-transform:uppercase;
+      font-size: clamp(22px, 5vw, 32px); margin: 4px 0 2px; color: var(--gold); text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+  .subtitle{ text-align:center; font-size:12px; color:#cfc6ac; margin-bottom:12px; }
+
+  .scoreboard{ display:flex; align-items:center; justify-content:space-between;
+    background: linear-gradient(180deg, #6b4226, #4a2c18); border: 2px solid var(--gold-soft); border-radius: 10px;
+    padding: 10px 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 10px rgba(0,0,0,.4); margin-bottom: 10px; }
+  .score-block{ text-align:center; flex:1; }
+  .score-name{ font-size:12px; letter-spacing:.08em; opacity:.8; text-transform:uppercase; }
+  .score-num{ font-family: Georgia, serif; font-weight:700; font-size: clamp(26px, 6vw, 34px); color: var(--cream); }
+  .score-mid{ flex:1.2; text-align:center; font-size:12px; color: var(--gold); letter-spacing:.05em; }
+  .stake-badge{ display:inline-block; margin-top:2px; background: var(--gold); color:#2a1a0d; font-weight:700; border-radius: 999px; padding: 2px 12px; font-size:14px; }
+
+  .vira-row{ display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom: 10px; font-size:13px; color:#e7dfca; }
+
+  .felt{ background: radial-gradient(ellipse at 50% 20%, #0f7048, var(--felt) 55%, var(--felt-dark) 100%);
+    border: 8px solid var(--wood); border-radius: 18px;
+    box-shadow: inset 0 0 30px rgba(0,0,0,.45), 0 8px 18px rgba(0,0,0,.5);
+    padding: 16px 10px; display:flex; flex-direction:column; gap:10px; }
+  .row-label{ text-align:center; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color: rgba(245,239,224,.65); margin-bottom:2px; }
+  .hand-row{ display:flex; justify-content:center; gap: 8px; min-height: calc(var(--card-h) + 4px); flex-wrap:wrap; }
+
+  /* a carta em si é um SVG; o wrapper cuida de tamanho, sombra e destaque de manilha */
+  .card-wrap{ width: var(--card-w); height: var(--card-h); flex-shrink:0; border-radius: 8px;
+    box-shadow: 0 3px 6px rgba(0,0,0,.4); }
+  .card-wrap svg{ display:block; width:100%; height:100%; border-radius: 8px; }
+  .card-wrap.manilha{ box-shadow: 0 0 0 2px var(--gold), 0 0 12px rgba(201,162,39,.7); }
+
+  button.card-btn{ background:none; border:none; padding:0; margin:0; transition: transform .15s ease; cursor:pointer; }
+  button.card-btn:hover:not(:disabled){ transform: translateY(-8px); }
+  button.card-btn:disabled{ cursor:default; }
+  button.card-btn:disabled .card-wrap{ opacity:.55; }
+  button.card-btn:focus-visible .card-wrap{ outline: 3px solid var(--gold); outline-offset:2px; }
+
+  .slot-empty{ width: var(--card-w); height: var(--card-h); border-radius: 8px;
+    background: rgba(0,0,0,.15); border: 2px dashed rgba(245,239,224,.25); }
+
+  .mesa-row{ display:flex; justify-content:center; align-items:center; gap: 26px; }
+  .mesa-slot{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .mesa-slot span{ font-size:11px; color:rgba(245,239,224,.7); }
+
+  .turn-indicator{ text-align:center; font-size:13px; color: var(--gold); min-height:18px; margin-top:6px; }
+
+  .controls{ margin-top: 8px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  button.action{ font-family: inherit; font-size:14px; font-weight:600; padding: 9px 16px; border-radius:8px; border:none; cursor:pointer; transition: filter .15s ease, transform .1s ease; }
+  button.action:active{ transform: translateY(1px); }
+  button.action:disabled{ opacity:.4; cursor:not-allowed; }
+  button.action:focus-visible{ outline: 3px solid var(--gold); outline-offset:2px; }
+  .btn-truco{ background: var(--red); color: var(--cream); }
+  .btn-aceitar{ background:#2e7d4f; color:var(--cream); }
+  .btn-correr{ background:#555; color:var(--cream); }
+  .btn-aumentar{ background: var(--gold); color:#2a1a0d; }
+  .btn-novo{ background: transparent; color:var(--gold); border:1px solid var(--gold-soft); }
+
+  .log-panel{ margin-top: 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(245,239,224,.15); border-radius: 10px; padding: 10px 12px; max-height: 130px; overflow-y:auto; font-size: 13px; line-height:1.5; }
+  .log-panel div{ color:#d8d0ba; }
+  .log-panel div:first-child{ color: var(--cream); font-weight:600; }
+
+  .banner{ display:none; text-align:center; font-family: Georgia, serif; font-size:20px; color: var(--gold); background: rgba(0,0,0,.5); border: 1px solid var(--gold-soft); border-radius:10px; padding: 14px; margin-bottom:10px; }
+  .banner.show{ display:block; }
+  .conn-error{ display:none; text-align:center; font-size:13px; color:#e8b4b4; background: rgba(120,20,20,.35); border: 1px solid rgba(232,180,180,.4); border-radius:8px; padding:8px 12px; margin-bottom:10px; }
+  .conn-error.show{ display:block; }
+
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Truco</h1>
+  <div class="subtitle" id="opponentLabel">conectando ao servidor...</div>
+
+  <div id="connError" class="conn-error">
+    Não consegui falar com o servidor. Confirma que o <code>server.py</code> está rodando e recarrega a página.
+  </div>
+
+  <div id="banner" class="banner"></div>
+
+  <div class="scoreboard">
+    <div class="score-block"><div class="score-name">Você</div><div class="score-num" id="scorePlayer">0</div></div>
+    <div class="score-mid">valendo<div class="stake-badge" id="stakeDisplay">1</div></div>
+    <div class="score-block"><div class="score-name">Bot</div><div class="score-num" id="scoreBot">0</div></div>
+  </div>
+
+  <div class="vira-row">
+    <span>Vira:</span>
+    <div id="viraCard"></div>
+    <span id="manilhaLabel"></span>
+  </div>
+
+  <div class="felt">
+    <div>
+      <div class="row-label">Bot</div>
+      <div class="hand-row" id="botHand"></div>
+    </div>
+    <div class="mesa-row">
+      <div class="mesa-slot"><span>Bot jogou</span><div id="mesaBot"></div></div>
+      <div class="mesa-slot"><span>Você jogou</span><div id="mesaPlayer"></div></div>
+    </div>
+    <div>
+      <div class="row-label">Sua mão</div>
+      <div class="hand-row" id="playerHand"></div>
+    </div>
+  </div>
+
+  <div class="turn-indicator" id="turnIndicator"></div>
+  <div class="controls" id="controls"></div>
+
+  <div style="text-align:center; margin-top:8px;">
+    <button class="action btn-novo" id="btnNovo">Novo jogo</button>
+  </div>
+
+  <div class="log-panel" id="logList"></div>
+</div>
+
+<script>
+(function(){
+  // ---- naipes desenhados como path SVG (nada de fonte / caractere especial) ----
+  const SUIT = {
+    ouros:   { color:'#c62f42', path:'M50 6 L86 50 L50 94 L14 50 Z' },                                  // losango
+    espadas: { color:'#1c1a16', path:'M50 8 C50 8 20 38 20 58 C20 74 34 80 45 74 C42 84 36 90 30 92 L70 92 C64 90 58 84 55 74 C66 80 80 74 80 58 C80 38 50 8 50 8 Z' },
+    copas:   { color:'#c62f42', path:'M50 90 C50 90 12 62 12 38 C12 22 28 16 40 26 C45 30 50 38 50 38 C50 38 55 30 60 26 C72 16 88 22 88 38 C88 62 50 90 50 90 Z' },
+    paus:    { color:'#1c1a16', path:'M50 12 C60 12 68 20 68 30 C68 36 65 41 61 44 C70 40 82 44 82 56 C82 67 72 72 63 69 C57 67 53 62 53 62 C54 74 60 84 68 90 L32 90 C40 84 46 74 47 62 C47 62 43 67 37 69 C28 72 18 67 18 56 C18 44 30 40 39 44 C35 41 32 36 32 30 C32 20 40 12 50 12 Z' },
+  };
+  const SUIT_LABEL = { ouros:'Ouros', espadas:'Espadas', copas:'Copas', paus:'Paus' };
+
+  // desenha uma carta como SVG. rank e naipe são formas, aparecem igual em qualquer navegador.
+  function cardSVG(card){
+    const s = SUIT[card.suit];
+    if(!s){
+      return '<svg viewBox="0 0 100 140"><rect width="100" height="140" rx="8" fill="#f5efe0"/><text x="50" y="78" text-anchor="middle" font-size="30" fill="#1c1a16">?</text></svg>';
+    }
+    const rank = card.rank;
+    const rankFont = rank.length > 1 ? 26 : 30;
+    return `
+      <svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="98" height="138" rx="9" fill="#f7f2e6" stroke="#d8cfb4" stroke-width="2"/>
+        <g fill="${s.color}" font-family="Georgia, serif" font-weight="700">
+          <text x="16" y="26" text-anchor="middle" font-size="${rankFont}">${rank}</text>
+          <g transform="translate(11,32) scale(0.10)"><path d="${s.path}"/></g>
+          <g transform="translate(50,70) scale(0.42) translate(-50,-50)"><path d="${s.path}"/></g>
+          <g transform="translate(84,114) rotate(180) scale(0.10)"><path d="${s.path}"/></g>
+          <text x="84" y="128" text-anchor="middle" font-size="${rankFont}" transform="rotate(180 84 120)">${rank}</text>
+        </g>
+      </svg>`;
+  }
+
+  function cardBackSVG(){
+    return `
+      <svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="bk" width="14" height="14" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+            <rect width="14" height="14" fill="#6e1c2b"/><rect width="7" height="14" fill="#7d2233"/>
+          </pattern>
+        </defs>
+        <rect x="1" y="1" width="98" height="138" rx="9" fill="url(#bk)" stroke="${'rgba(201,162,39,.45)'}" stroke-width="2"/>
+        <circle cx="50" cy="70" r="22" fill="rgba(0,0,0,.35)" stroke="rgba(201,162,39,.45)"/>
+        <text x="50" y="80" text-anchor="middle" font-size="26" fill="#c9a227" font-family="Georgia, serif">T</text>
+      </svg>`;
+  }
+
+  function cardWrap(card, { manilhaCheck=true } = {}){
+    const wrap = document.createElement('div');
+    const isManilha = manilhaCheck && state && card && card.rank === state.manilha_rank;
+    wrap.className = 'card-wrap' + (isManilha ? ' manilha' : '');
+    wrap.innerHTML = card ? cardSVG(card) : '';
+    return wrap;
+  }
+  function backWrap(){
+    const wrap = document.createElement('div');
+    wrap.className = 'card-wrap';
+    wrap.innerHTML = cardBackSVG();
+    return wrap;
+  }
+  function emptySlot(){
+    const div = document.createElement('div');
+    div.className = 'slot-empty';
+    return div;
+  }
+
+  // -------------------- estado / fluxo --------------------
+
+  let state = null;
+  let logHistory = [];
+  let busy = false;
+  let generation = 0;
+
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  async function api(path, body){
+    const opts = body ? { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }
+                       : { method:'POST' };
+    const res = await fetch(path, opts);
+    if(!res.ok){
+      const err = await res.json().catch(()=>({detail: res.statusText}));
+      throw new Error(err.detail || 'erro desconhecido');
+    }
+    return res.json();
+  }
+
+  // Encadeia os passos automáticos (jogada do bot, virar a mão) com pausas, pra
+  // cada carta na mesa ficar visível antes de sair. myGen descarta a cadeia se
+  // um "Novo jogo" começar no meio.
+  async function afterUpdate(newState, myGen){
+    if(myGen !== generation) return;
+    state = newState;
+    applyEvents(state.events);
+    try{ render(); }
+    catch(e){ console.error('erro ao desenhar:', e); setConnError(true); return; }
+
+    if(state.game_over) return;
+
+    if(state.hand_done){
+      await wait(1800);                       // mão acabou: pausa pra ler o resultado
+      if(myGen !== generation) return;
+      try{ await afterUpdate(await api('/api/continue'), myGen); }
+      catch(e){ if(myGen === generation) setConnError(true); }
+      return;
+    }
+    if(!state.your_turn){
+      // se as duas cartas já estão na mesa (rodada resolvida neste passo), espera
+      // mais tempo pra dar pra ver a comparação antes de limpar
+      const mesaCheia = state.mesa.you && state.mesa.bot;
+      await wait(mesaCheia ? 1400 : 800);
+      if(myGen !== generation) return;
+      try{ await afterUpdate(await api('/api/bot_step'), myGen); }
+      catch(e){ if(myGen === generation) setConnError(true); }
+    }
+  }
+
+  async function newGame(){
+    generation++;
+    const myGen = generation;
+    setConnError(false);
+    logHistory = [];
+    document.getElementById('banner').classList.remove('show');
+    try{
+      const s = await api('/api/new_game');
+      if(myGen !== generation) return;
+      document.getElementById('opponentLabel').textContent = s.opponent_label;
+      await afterUpdate(s, myGen);
+    }catch(e){ if(myGen === generation) setConnError(true); }
+  }
+
+  async function sendAction(action){
+    if(busy || !state || state.game_over || !state.your_turn) return;
+    busy = true;
+    const myGen = generation;
+    try{
+      const s = await api('/api/action', { action });
+      // se joguei uma carta e o bot já tinha jogado a dele, mostro a mesa cheia
+      // por um instante antes de deixar a cadeia resolver a rodada
+      if(myGen === generation && s.mesa && s.mesa.you && s.mesa.bot){
+        state = s; applyEvents(s.events); render();
+        await wait(1200);
+      }
+      await afterUpdate(s, myGen);
+    }catch(e){ if(myGen === generation) setConnError(true); }
+    finally{ busy = false; }
+  }
+
+  function applyEvents(events){
+    for(const e of events) logHistory.unshift(e);
+    if(logHistory.length > 40) logHistory.length = 40;
+  }
+  function setConnError(show){ document.getElementById('connError').classList.toggle('show', show); }
+
+  // -------------------- render --------------------
+
+  function render(){
+    if(!state) return;
+    document.getElementById('scorePlayer').textContent = state.scores.you;
+    document.getElementById('scoreBot').textContent = state.scores.bot;
+    document.getElementById('stakeDisplay').textContent =
+      state.truco_awaiting_you ? state.pending_stake + ' (pedido)' : state.stake;
+
+    const vira = document.getElementById('viraCard');
+    vira.innerHTML = '';
+    vira.appendChild(cardWrap(state.vira, { manilhaCheck:false }));
+    document.getElementById('manilhaLabel').textContent = 'manilha: ' + state.manilha_rank;
+
+    const botHandEl = document.getElementById('botHand');
+    botHandEl.innerHTML = '';
+    for(let i=0;i<state.bot_hand_count;i++) botHandEl.appendChild(backWrap());
+
+    const playerHandEl = document.getElementById('playerHand');
+    playerHandEl.innerHTML = '';
+    const canPlayCard = idx => state.your_turn && !state.game_over && state.valid_actions.includes(idx);
+    state.your_hand.forEach((card, i)=>{
+      const btn = document.createElement('button');
+      btn.className = 'card-btn';
+      btn.disabled = !canPlayCard(i);
+      btn.setAttribute('aria-label', 'Jogar ' + card.rank + ' de ' + SUIT_LABEL[card.suit]);
+      btn.appendChild(cardWrap(card));
+      btn.addEventListener('click', ()=>sendAction(i));
+      playerHandEl.appendChild(btn);
+    });
+
+    const mb = document.getElementById('mesaBot');
+    mb.innerHTML = ''; mb.appendChild(state.mesa.bot ? cardWrap(state.mesa.bot) : emptySlot());
+    const mp = document.getElementById('mesaPlayer');
+    mp.innerHTML = ''; mp.appendChild(state.mesa.you ? cardWrap(state.mesa.you) : emptySlot());
+
+    const turnEl = document.getElementById('turnIndicator');
+    if(state.game_over) turnEl.textContent = '';
+    else if(state.hand_done) turnEl.textContent = 'Fim da mão — preparando a próxima...';
+    else turnEl.textContent = state.your_turn ? 'Sua vez de jogar' : 'Vez do Bot';
+
+    renderControls();
+    renderLog();
+
+    if(state.game_over){
+      const el = document.getElementById('banner');
+      el.textContent = state.winner === 'you' ? 'Você venceu a partida!' : 'Bot venceu a partida.';
+      el.classList.add('show');
+    }
+  }
+
+  function makeBtn(text, cls, handler){
+    const b = document.createElement('button');
+    b.className = 'action ' + cls; b.textContent = text;
+    b.addEventListener('click', handler);
+    return b;
+  }
+
+  function renderControls(){
+    const controls = document.getElementById('controls');
+    controls.innerHTML = '';
+    if(state.game_over) return;
+    if(state.truco_awaiting_you){
+      controls.appendChild(makeBtn('Aceitar', 'btn-aceitar', ()=>sendAction(4)));
+      controls.appendChild(makeBtn('Correr', 'btn-correr', ()=>sendAction(5)));
+      if(state.valid_actions.includes(3)) controls.appendChild(makeBtn('Aumentar', 'btn-aumentar', ()=>sendAction(3)));
+      return;
+    }
+    const canCallTruco = state.your_turn && state.valid_actions.includes(3);
+    const trucoBtn = makeBtn('Pedir truco', 'btn-truco', ()=>sendAction(3));
+    trucoBtn.disabled = !canCallTruco;
+    if(!canCallTruco) trucoBtn.title = 'Só dá pra pedir truco no início da rodada, sem carta jogada ainda.';
+    controls.appendChild(trucoBtn);
+  }
+
+  function renderLog(){
+    const el = document.getElementById('logList');
+    el.innerHTML = '';
+    logHistory.forEach(msg=>{ const d = document.createElement('div'); d.textContent = msg; el.appendChild(d); });
+  }
+
+  document.getElementById('btnNovo').addEventListener('click', newGame);
+  newGame();
+})();
+</script>
+</body>
+</html>

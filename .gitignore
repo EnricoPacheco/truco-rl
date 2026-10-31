@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+env/
+.DS_Store
+
+# trained models: large binaries, publish as a release instead
+checkpoints/
+*.zip
+
+# training logs
+monitor.csv
+*.monitor.csv
+logs/
